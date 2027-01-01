@@ -1,0 +1,9 @@
+[package]
+name = "gui_mcp"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde_json = "1"
+# Tanpa fitur "process" agar 100% offline dengan cache Cargo lokal.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "io-util", "time"] }
