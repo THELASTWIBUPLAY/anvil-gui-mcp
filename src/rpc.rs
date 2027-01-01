@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use crate::gui::{self, UiActArgs, UiInspectArgs};
 
 const SERVER_NAME: &str = "anvil-gui-tools";
-const SERVER_VERSION: &str = "0.1.0";
+const SERVER_VERSION: &str = "0.1.1";
 const PROTOCOL_VERSION: &str = "2024-11-05";
 const SUPPORTED_VERSIONS: [&str; 4] = ["2024-11-05", "2025-03-26", "2025-06-18", "2026-07-28"];
 
@@ -144,7 +144,7 @@ fn tools_list() -> Value {
                     "type": "object",
                     "properties": {
                         "action": { "type": "string", "description": "Nama aksi (focus|minimize|maximize|restore|close_window|launch|click|double_click|right_click|type|hotkey|scroll|clipboard|screenshot|wait)." },
-                        "target": { "type": "string", "description": "id elemen (\"3\"), 'name:...', 'auto_id:...', judul/proses jendela, path app (launch), atau 'screen' (screenshot)." },
+                        "target": { "type": "string", "description": "id elemen (\"3\"), 'name:...', 'auto_id:...', judul/proses jendela, path app (launch), atau 'screen'/id/name:/auto_id:/judul (screenshot)." },
                         "hwnd": { "type": "integer", "description": "Handle HWND jendela target opsional." },
                         "text": { "type": "string", "description": "Teks input (type/clipboard) atau path output PNG (screenshot)." },
                         "keys": { "type": "string", "description": "Kombinasi tombol hotkey (mis. 'Ctrl+C', 'Alt+Tab', 'Win+R', 'Enter')." },
@@ -279,7 +279,7 @@ mod tests {
         .unwrap();
         assert_eq!(init["result"]["protocolVersion"], "2026-07-28");
         assert_eq!(init["result"]["serverInfo"]["name"], "anvil-gui-tools");
-        assert_eq!(init["result"]["serverInfo"]["version"], "0.1.0");
+        assert_eq!(init["result"]["serverInfo"]["version"], "0.1.1");
 
         let list = handle_line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)
             .await

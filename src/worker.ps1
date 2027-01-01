@@ -332,6 +332,10 @@ function Inspect-Window($req) {
     foreach ($r in @('Button','Edit','Document','CheckBox','RadioButton','ComboBox','ListItem','MenuItem','TabItem','Hyperlink','Slider','Spinner','TreeItem','SplitButton','DataItem')) {
         [void]$interactiveRoles.Add($r)
     }
+    $containerRoles = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($r in @('Tree','ToolBar','MenuBar','List','Tab','Pane','Group')) {
+        [void]$containerRoles.Add($r)
+    }
 
     while ($queue.Count -gt 0 -and $elems.Count -lt $maxElems -and $visited -lt $maxVisited) {
         $node = $queue.Dequeue()
@@ -368,6 +372,7 @@ function Inspect-Window($req) {
                         }
 
                         $isUseful = $interactiveRoles.Contains($role) -or
+                                    ($containerRoles.Contains($role) -and ($name -ne '' -or $autoId -ne '')) -or
                                     ($null -ne $valStr -and $valStr -ne '') -or
                                     ($null -ne $toggleStr) -or
                                     ($role -eq 'Text' -and $name -ne '')
@@ -640,19 +645,28 @@ function Do-Clipboard([object]$textArg, [int]$maxChars) {
 }
 
 function Do-Screenshot($req) {
-    $isScreen = $false
-    if (-not [string]::IsNullOrWhiteSpace($req.target)) {
-        $tl = $req.target.Trim().ToLowerInvariant()
-        if ($tl -eq 'screen' -or $tl -eq 'full') { $isScreen = $true }
-    }
+    $tgt = if ([string]::IsNullOrWhiteSpace($req.target)) { '' } else { $req.target.Trim() }
+    $tl = $tgt.ToLowerInvariant()
+    $isScreen = ($tl -eq 'screen' -or $tl -eq 'full')
+    $isElemTarget = (-not $isScreen) -and ($tgt -match '^\d+$' -or $tgt -match '^(?i)(auto_id|name):')
 
     $x = 0; $y = 0; $w = 0; $h = 0; $desc = ''
     if ($isScreen) {
         $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
         $x = $vs.X; $y = $vs.Y; $w = $vs.Width; $h = $vs.Height
         $desc = 'screen'
+    } elseif ($isElemTarget) {
+        $el = Find-TargetElement $req.hwnd $tgt
+        Focus-OwningWindow $el $req.hwnd
+        Start-Sleep -Milliseconds 60
+        $b = Safe-Bounds $el.Current.BoundingRectangle
+        if ($null -eq $b) { throw "elemen '$tgt' tidak memiliki area layar terlihat untuk screenshot" }
+        $x = $b.x; $y = $b.y; $w = $b.w; $h = $b.h
+        $role = $el.Current.ControlType.ProgrammaticName -replace '^ControlType\.', ''
+        $nm = Trunc-Str $el.Current.Name 60
+        $desc = if ($nm -ne '') { "${role}:$nm" } else { "$role#$tgt" }
     } else {
-        $winEl = Find-WindowElement $req.hwnd $req.target
+        $winEl = Find-WindowElement $req.hwnd $tgt
         $hwndPtr = [IntPtr][int64]$winEl.Current.NativeWindowHandle
         $rect = New-Object AnvilWin32+RECT
         if (-not [AnvilWin32]::GetWindowRect($hwndPtr, [ref]$rect)) {
